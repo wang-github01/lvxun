@@ -1,0 +1,582 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>新疆自驾游 · 全景攻略 | 10日详细行程 + 交互地图（序号/地名全显）</title>
+    <!-- Leaflet 核心库 -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Helvetica Neue", sans-serif;
+            background: #f5f7fa;
+            color: #1e2a32;
+            padding: 16px 12px 40px;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1f5e3a, #0f3b2c);
+            color: white;
+            border-radius: 28px;
+            padding: 20px 18px;
+            margin-bottom: 20px;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.08);
+            position: relative;
+        }
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .header .sub {
+            font-size: 0.85rem;
+            opacity: 0.85;
+            margin-top: 6px;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            background: rgba(255,255,255,0.15);
+            border-radius: 40px;
+            padding: 12px 16px;
+            margin-top: 16px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .stat-item {
+            flex: 1;
+            text-align: center;
+            font-size: 0.75rem;
+        }
+        .stat-number {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .route-map-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.4);
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .route-map-btn:active {
+            background: rgba(255,255,255,0.35);
+            transform: scale(0.96);
+        }
+
+        .map-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(5px);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            visibility: hidden;
+            opacity: 0;
+            transition: 0.2s;
+        }
+        .map-modal.active {
+            visibility: visible;
+            opacity: 1;
+        }
+        .map-container {
+            width: 95%;
+            height: 90%;
+            max-width: 900px;
+            background: white;
+            border-radius: 32px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.3);
+        }
+        .map-header {
+            padding: 12px 18px;
+            background: #1f5e3a;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+        }
+        .close-map {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            font-size: 1.3rem;
+            cursor: pointer;
+            width: 32px;
+            height: 32px;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        #routeMap {
+            flex: 1;
+            width: 100%;
+            background: #e0e6ed;
+        }
+        .map-note {
+            padding: 8px 12px;
+            font-size: 0.7rem;
+            background: #fef9e6;
+            text-align: center;
+            color: #6b5a3a;
+            border-top: 1px solid #e2e9f0;
+        }
+
+        /* 攻略卡片样式 */
+        .day-card {
+            background: white;
+            border-radius: 24px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            overflow: hidden;
+            border: 1px solid #e9edf2;
+        }
+        .day-header {
+            background: #fefcf5;
+            padding: 16px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: background 0.2s;
+            border-bottom: 1px solid #eef2f0;
+        }
+        .day-header:active {
+            background: #f0f4ea;
+        }
+        .day-title {
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: #1f5e3a;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .day-badge {
+            background: #e0efe5;
+            border-radius: 40px;
+            padding: 4px 12px;
+            font-size: 0.7rem;
+            font-weight: normal;
+            color: #1f5e3a;
+        }
+        .chevron {
+            color: #1f5e3a;
+            font-size: 1.2rem;
+            transition: transform 0.25s;
+        }
+        .day-content {
+            display: none;
+            padding: 6px 16px 20px 16px;
+            background: white;
+        }
+        .day-content.open {
+            display: block;
+        }
+        .schedule-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+            margin: 12px 0;
+        }
+        .schedule-table td {
+            padding: 10px 6px;
+            border-bottom: 1px solid #eef2f0;
+            vertical-align: top;
+        }
+        .time-col {
+            font-weight: 500;
+            color: #2c5a3e;
+            width: 30%;
+        }
+        .distance-badge {
+            background: #eef3ea;
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-size: 0.7rem;
+            font-weight: 500;
+            display: inline-block;
+            margin: 6px 0 2px;
+            color: #1f5e3a;
+        }
+        .warning-box {
+            background: #fff2e0;
+            border-left: 4px solid #e67e22;
+            padding: 10px 12px;
+            border-radius: 16px;
+            margin: 12px 0;
+            font-size: 0.75rem;
+        }
+        .footer-note {
+            background: #eef2f5;
+            border-radius: 24px;
+            padding: 16px;
+            margin-top: 20px;
+            text-align: center;
+            font-size: 0.7rem;
+            color: #5f6c7a;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🏔️ 新疆·全景自驾</h1>
+        <div class="sub">4.25 - 5.4 · 坦克300 · 伊犁环线 | 最终确认版</div>
+        <div class="stats">
+            <div class="stat-item"><span class="stat-number">10</span><br>行程天数</div>
+            <div class="stat-item"><span class="stat-number">~2200</span><br>总里程(km)</div>
+            <div class="stat-item"><span class="stat-number">⚠️</span><br>路况预警</div>
+        </div>
+        <div class="route-map-btn" id="openMapBtn">🗺️ 路程线路图</div>
+    </div>
+
+    <div id="daysContainer"></div>
+
+    <div class="footer-note">
+        📌 所有时间/距离基于实际规划，路况及天气请出行前复核。<br>
+        🔴 那拉提自驾票需提前3天“游新疆”小程序预约。<br>
+        📶 无信号区域：S101、恰西、琼库什台，务必下载离线地图。
+    </div>
+</div>
+
+<!-- 标准地图模态框 -->
+<div id="mapModal" class="map-modal">
+    <div class="map-container">
+        <div class="map-header">
+            <span>🗺️ 全程自驾路线 · 序号代表每日行程</span>
+            <button class="close-map" id="closeMapBtn">✕</button>
+        </div>
+        <div id="routeMap"></div>
+        <div class="map-note">
+            📍 每个标记点显示【日序号·地名】，不同颜色线段代表当日行程 | 点击标记查看详细路段信息
+        </div>
+    </div>
+</div>
+
+<script>
+    // ======================= 1. 完整行程攻略数据 (同最终版) =======================
+    const fullDaysData = [
+        { date: "4月25日 · 周五", badge: "集合日", sections: [
+            { time: "14:05", action: "落地天山机场", note: "取行李" },
+            { time: "14:30", action: "办理租车", note: "坦克300" },
+            { time: "14:35-15:05", action: "前往新疆博物馆", note: "21km, 30分钟" },
+            { time: "15:30-18:00", action: "参观新疆博物馆", note: "营业至18:00" },
+            { time: "18:00-18:15", action: "前往华凌市场", note: "4km, 15分钟" },
+            { time: "18:15-20:00", action: "华凌市场", note: "采购特产（可邮寄）" },
+            { time: "20:00-20:20", action: "前往和田二街酒店", note: "9km, 20分钟" },
+            { time: "20:20", action: "酒店入住+晚餐", note: "烤包子、手抓饭" },
+            { time: "21:30", action: "金泉商街", note: "⚠️营业已过，自行安排" }
+        ], drivingTotal: "当日驾驶合计：34 km，约1小时10分", warnings: [] },
+        { date: "4月26日 · 周六", badge: "穿越丹霞", sections: [
+            { time: "07:00", action: "起床早餐备干粮", note: "" },{ time: "07:30", action: "酒店出发", note: "" },
+            { time: "08:10", action: "进入S101起点", note: "35km,40分钟" },{ time: "08:10-11:10", action: "百里丹霞段", note: "3小时拍照" },
+            { time: "11:10-11:30", action: "午餐简餐", note: "" },{ time: "11:30-13:30", action: "前往安集海", note: "70km,2小时" },
+            { time: "13:30-15:30", action: "安集海大峡谷", note: "游玩2小时" },{ time: "15:30-16:30", action: "返回高速入口", note: "原路30km,1h" },
+            { time: "16:30-19:30", action: "连霍高速→赛湖东门", note: "240km,3h" },{ time: "19:30", action: "购票入园", note: "145元/人" },
+            { time: "19:30-20:00", action: "东门→松树头", note: "环湖15km" },{ time: "20:00-21:00", action: "松树头日落", note: "日落21:00" },
+            { time: "21:30", action: "入住东门酒店", note: "" }
+        ], drivingTotal: "445 km，约7.5小时", warnings: ["S101非铺装","无信号","加满油"] },
+        { date: "4月27日 · 周日", badge: "环湖+草原", sections: [
+            { time: "06:00", action: "起床", note: "" },{ time: "06:30", action: "酒店→克勒涌珠", note: "12km,20min" },
+            { time: "07:00", action: "克勒涌珠日出", note: "" },{ time: "07:30-11:00", action: "环湖南门", note: "50km,游玩3.5h" },
+            { time: "11:00", action: "出南门", note: "" },{ time: "11:15", action: "果子沟大桥", note: "10km,15min" },
+            { time: "11:45-15:15", action: "前往托呼拉苏", note: "190km,3.5h" },{ time: "15:15-16:45", action: "托呼拉苏草原", note: "停留1.5h" },
+            { time: "16:45-18:45", action: "前往伊宁六星街", note: "80km,2h" },{ time: "18:45", action: "入住酒店", note: "" },
+            { time: "19:30", action: "六星街晚餐", note: "冰淇淋" }
+        ], drivingTotal: "342 km，约7.25小时", warnings: ["托呼拉苏土路"] },
+        { date: "4月28日 · 周一", badge: "草原花海", sections: [
+            { time: "08:30", action: "酒店出发", note: "" },{ time: "11:00", action: "喀拉峻东门", note: "150km,2.5h" },
+            { time: "11:00-11:30", action: "自驾至万那", note: "换乘" },{ time: "11:30-14:30", action: "鲜花台+猎鹰台", note: "区间车3h" },
+            { time: "14:30-15:00", action: "返回自驾", note: "" },{ time: "15:00-17:00", action: "阔克苏(备选)", note: "额外2h" },
+            { time: "17:00", action: "离开喀拉峻", note: "" },{ time: "18:10", action: "特克斯县城", note: "30km,1h10min" },
+            { time: "18:30", action: "入住", note: "" },{ time: "19:30", action: "夜游八卦城", note: "" }
+        ], drivingTotal: "210 km，约4小时40分", warnings: ["阔克苏备选","自带干粮"] },
+        { date: "4月29日 · 周二", badge: "原始村落", sections: [
+            { time: "08:00", action: "酒店出发", note: "" },{ time: "11:00", action: "琼库什台村", note: "90km,3h盘山" },
+            { time: "11:00-18:00", action: "徒步乌孙古道", note: "往返10km" },{ time: "18:00", action: "入住木屋", note: "" },
+            { time: "20:00", action: "拍星空", note: "" }
+        ], drivingTotal: "90 km，3小时", warnings: ["盘山路","无信号","带登山杖"] },
+        { date: "4月30日 · 周三", badge: "涉水秘境", sections: [
+            { time: "08:30", action: "出发", note: "" },{ time: "12:30", action: "恰西森林公园", note: "160km,4h" },
+            { time: "12:30-15:30", action: "恰塔环线", note: "30km涉水砂石" },{ time: "15:30-17:00", action: "巩留", note: "80km,1.5h" },
+            { time: "17:00", action: "入住", note: "" },{ time: "18:30", action: "晚餐马肉纳仁", note: "" }
+        ], drivingTotal: "270 km，约7小时", warnings: ["无信号","涉水低速","加满油"] },
+        { date: "5月1日 · 周四", badge: "雪岭云杉", sections: [
+            { time: "09:00", action: "出发", note: "" },{ time: "10:00", action: "库尔德宁", note: "45km,1h" },
+            { time: "10:00-16:00", action: "自驾游览", note: "中沟/云上草原/东沟 6h" },{ time: "16:00-17:00", action: "返巩留", note: "45km,1h" },
+            { time: "17:00", action: "入住", note: "" },{ time: "18:00", action: "蝶湖公园", note: "" }
+        ], drivingTotal: "90 km，2小时", warnings: ["云上草原保暖"] },
+        { date: "5月2日 · 周五", badge: "空中草原", sections: [
+            { time: "08:30", action: "出发", note: "" },{ time: "11:30", action: "那拉提西门", note: "180km,3h" },
+            { time: "11:30-16:30", action: "空中草原自驾", note: "天界台滑草,游牧人家" },{ time: "17:00", action: "入住那拉提镇", note: "" },
+            { time: "19:00", action: "烤羊排", note: "" }
+        ], drivingTotal: "180 km，3小时", warnings: ["🔴 提前3天预约自驾票"] },
+        { date: "5月3日 · 周六", badge: "返程伊宁", sections: [
+            { time: "09:00", action: "再进那拉提", note: "" },{ time: "09:30-13:00", action: "盘龙古道+河谷草原", note: "3.5h" },
+            { time: "13:30", action: "前往伊宁", note: "" },{ time: "17:30", action: "到达伊宁", note: "250km,4h" },
+            { time: "18:00", action: "入住", note: "" },{ time: "19:00", action: "六星街夜游", note: "" }
+        ], drivingTotal: "290 km，约5.5小时", warnings: ["盘龙古道弯多","轮流驾驶"] },
+        { date: "5月4日 · 周日", badge: "返程日", sections: [
+            { time: "08:00", action: "酒店退房(伊宁还车)", note: "" },{ time: "08:30", action: "乘高铁往乌市", note: "5h" },
+            { time: "13:30", action: "乌鲁木齐", note: "" },{ time: "13:30-18:00", action: "自由行", note: "大巴扎/红山公园" },
+            { time: "18:30", action: "前往机场", note: "40min" },{ time: "21:05", action: "起飞", note: "" }
+        ], drivingTotal: "高铁+短途", warnings: ["提前订高铁票"] }
+    ];
+
+    // 渲染攻略卡片
+    const container = document.getElementById('daysContainer');
+    function buildCards() {
+        container.innerHTML = '';
+        fullDaysData.forEach((day) => {
+            const card = document.createElement('div');
+            card.className = 'day-card';
+            const header = document.createElement('div');
+            header.className = 'day-header';
+            header.innerHTML = `<div class="day-title"><span>📅 ${day.date}</span><span class="day-badge">${day.badge}</span></div><div class="chevron">▼</div>`;
+            const content = document.createElement('div');
+            content.className = 'day-content';
+            let tableHtml = `<table class="schedule-table">`;
+            day.sections.forEach(sec => {
+                tableHtml += `<tr><td class="time-col">${sec.time}</td><td><strong>${sec.action}</strong><br>${sec.note || ''}</td></tr>`;
+            });
+            tableHtml += `</table><div class="distance-badge">🚗 ${day.drivingTotal}</div>`;
+            if (day.warnings && day.warnings.length) {
+                tableHtml += `<div class="warning-box">⚠️ <strong>特别提示</strong><br>${day.warnings.map(w => `• ${w}`).join('<br>')}</div>`;
+            }
+            content.innerHTML = tableHtml;
+            card.appendChild(header);
+            card.appendChild(content);
+            container.appendChild(card);
+            header.addEventListener('click', () => {
+                const isOpen = content.classList.contains('open');
+                document.querySelectorAll('.day-content').forEach(c => c.classList.remove('open'));
+                document.querySelectorAll('.chevron').forEach(ic => ic.style.transform = 'rotate(0deg)');
+                if (!isOpen) {
+                    content.classList.add('open');
+                    header.querySelector('.chevron').style.transform = 'rotate(180deg)';
+                }
+            });
+        });
+        document.querySelector('.day-content')?.classList.add('open');
+        const firstChevron = document.querySelector('.chevron');
+        if (firstChevron) firstChevron.style.transform = 'rotate(180deg)';
+    }
+    buildCards();
+
+    // ======================= 2. 地图数据：节点、路段、每日序号 =======================
+    // 坐标映射 (真实地理位置)
+    const coordMap = {
+        "天山机场": [43.9068, 87.4742],
+        "新疆博物馆": [43.8245, 87.6086],
+        "华凌市场": [43.8312, 87.5893],
+        "和田二街": [43.7885, 87.5918],
+        "S101百里丹霞": [43.7021, 86.9342],
+        "安集海大峡谷": [44.0012, 85.4329],
+        "赛里木湖东门": [44.6021, 81.2018],
+        "克勒涌珠": [44.5534, 81.1852],
+        "南门": [44.5021, 81.1154],
+        "果子沟大桥": [44.4451, 81.0649],
+        "托呼拉苏": [44.1083, 81.6921],
+        "伊宁六星街": [43.9167, 81.3167],
+        "喀拉峻东门": [43.0752, 82.3923],
+        "特克斯": [43.2152, 81.8341],
+        "琼库什台村": [43.0186, 82.4761],
+        "恰西": [43.2471, 82.7215],
+        "巩留": [43.4792, 82.2278],
+        "库尔德宁": [43.4283, 82.6071],
+        "那拉提西门": [43.2412, 84.2589],
+        "盘龙古道": [43.1911, 84.2767],
+        "伊宁": [43.9056, 81.3319],
+        "乌鲁木齐(高铁)": [43.7924, 87.6149]
+    };
+
+    // 路段数据 (包含每日索引 dayIdx 0-9)
+    const routeSegments = [
+        { from: "天山机场", to: "新疆博物馆", dist: "21km", time: "30min", dayIdx: 0 },
+        { from: "博物馆", to: "华凌市场", dist: "4km", time: "15min", dayIdx: 0 },
+        { from: "华凌市场", to: "和田二街", dist: "9km", time: "20min", dayIdx: 0 },
+        { from: "和田二街", to: "S101百里丹霞", dist: "35km", time: "40min", dayIdx: 1 },
+        { from: "百里丹霞", to: "安集海大峡谷", dist: "70km", time: "2h", dayIdx: 1 },
+        { from: "安集海大峡谷", to: "赛里木湖东门", dist: "240km", time: "3h", dayIdx: 1 },
+        { from: "赛里木湖东门", to: "克勒涌珠", dist: "12km", time: "20min", dayIdx: 2 },
+        { from: "克勒涌珠", to: "南门", dist: "50km", time: "1h", dayIdx: 2 },
+        { from: "南门", to: "果子沟大桥", dist: "10km", time: "15min", dayIdx: 2 },
+        { from: "果子沟大桥", to: "托呼拉苏", dist: "190km", time: "3.5h", dayIdx: 2 },
+        { from: "托呼拉苏", to: "伊宁六星街", dist: "80km", time: "2h", dayIdx: 2 },
+        { from: "伊宁六星街", to: "喀拉峻东门", dist: "150km", time: "2.5h", dayIdx: 3 },
+        { from: "喀拉峻东门", to: "特克斯", dist: "30km", time: "1h10min", dayIdx: 3 },
+        { from: "特克斯", to: "琼库什台村", dist: "90km", time: "3h", dayIdx: 4 },
+        { from: "琼库什台村", to: "恰西", dist: "160km", time: "4h", dayIdx: 5 },
+        { from: "恰西", to: "巩留", dist: "80km", time: "1.5h", dayIdx: 5 },
+        { from: "巩留", to: "库尔德宁", dist: "45km", time: "1h", dayIdx: 6 },
+        { from: "库尔德宁", to: "巩留", dist: "45km", time: "1h", dayIdx: 6 },
+        { from: "巩留", to: "那拉提西门", dist: "180km", time: "3h", dayIdx: 7 },
+        { from: "那拉提西门", to: "盘龙古道", dist: "景区内", time: "1.5h", dayIdx: 8 },
+        { from: "盘龙古道", to: "伊宁", dist: "250km", time: "4h", dayIdx: 8 },
+        { from: "伊宁", to: "乌鲁木齐(高铁)", dist: "~680km", time: "5h", dayIdx: 9 }
+    ];
+
+    // 获取每个节点所属的 dayIdx（取首次出现的 dayIdx，用于显示序号）
+    const nodeDayMap = new Map();
+    routeSegments.forEach(seg => {
+        if (!nodeDayMap.has(seg.from)) nodeDayMap.set(seg.from, seg.dayIdx);
+        if (!nodeDayMap.has(seg.to)) nodeDayMap.set(seg.to, seg.dayIdx);
+    });
+    // 对于高铁终点单独设置
+    if (!nodeDayMap.has("乌鲁木齐(高铁)")) nodeDayMap.set("乌鲁木齐(高铁)", 9);
+
+    // 每日颜色 (鲜明区分)
+    const dayColors = ["#e67e22", "#2ecc71", "#3498db", "#9b59b6", "#f1c40f", "#1abc9c", "#e84393", "#7f8c8d", "#2c3e50", "#16a085"];
+
+    let mapInitialized = false;
+    let currentMap = null;
+
+    function initMap() {
+        if (currentMap) return;
+        const mapContainer = document.getElementById('routeMap');
+        if (!mapContainer) return;
+        currentMap = L.map(mapContainer).setView([43.2, 83.5], 6.2);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CartoDB',
+            subdomains: 'abcd',
+            maxZoom: 18
+        }).addTo(currentMap);
+
+        // 1. 绘制每日分段折线 (按 dayIdx 分组)
+        const segmentsByDay = {};
+        routeSegments.forEach(seg => {
+            if (!segmentsByDay[seg.dayIdx]) segmentsByDay[seg.dayIdx] = [];
+            segmentsByDay[seg.dayIdx].push(seg);
+        });
+        for (let day in segmentsByDay) {
+            const segs = segmentsByDay[day];
+            const latlngs = [];
+            segs.forEach(seg => {
+                const fromCoord = coordMap[seg.from];
+                const toCoord = coordMap[seg.to];
+                if (fromCoord && toCoord) {
+                    if (latlngs.length === 0 || (latlngs[latlngs.length-1][0] !== fromCoord[0] || latlngs[latlngs.length-1][1] !== fromCoord[1])) {
+                        latlngs.push([fromCoord[0], fromCoord[1]]);
+                    }
+                    latlngs.push([toCoord[0], toCoord[1]]);
+                }
+            });
+            if (latlngs.length >= 2) {
+                const color = dayColors[parseInt(day) % dayColors.length];
+                L.polyline(latlngs, { color: color, weight: 4, opacity: 0.9, lineJoin: 'round' }).addTo(currentMap)
+                    .bindTooltip(`📅 第${parseInt(day)+1}天`, { sticky: true });
+            }
+        }
+
+        // 2. 添加节点标记：显示【序号 · 地名】，序号 = dayIdx+1
+        const allNodes = new Set();
+        routeSegments.forEach(seg => { allNodes.add(seg.from); allNodes.add(seg.to); });
+        allNodes.add("乌鲁木齐(高铁)");
+        
+        allNodes.forEach(nodeName => {
+            const coord = coordMap[nodeName];
+            if (!coord) return;
+            const dayIdx = nodeDayMap.get(nodeName);
+            const dayNumber = (dayIdx !== undefined) ? (dayIdx + 1) : "?";
+            // 自定义图标：带背景的div，显示序号和地名缩写（完整地名在弹窗显示）
+            const markerHtml = `<div style="background-color:${dayColors[dayIdx % dayColors.length]}; width: auto; min-width: 44px; padding: 2px 8px; border-radius: 30px; border: 2px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.2); text-align: center; font-weight: bold; font-size: 11px; color: white; white-space: nowrap;">${dayNumber}·${nodeName.slice(0,6)}</div>`;
+            const customIcon = L.divIcon({ html: markerHtml, iconSize: [null, 24], className: 'custom-marker-label' });
+            const marker = L.marker(coord, { icon: customIcon }).addTo(currentMap);
+            
+            // 找出从此节点出发的路段，用于弹窗详情
+            const outgoing = routeSegments.filter(seg => seg.from === nodeName);
+            let popupContent = `<strong>📍 ${nodeName}</strong><br>📅 第 ${dayNumber} 天行程节点<br>`;
+            if (outgoing.length > 0) {
+                popupContent += `➡️ 下一站: ${outgoing[0].to}<br>🚗 距离: ${outgoing[0].dist} / 用时: ${outgoing[0].time}`;
+            } else {
+                popupContent += `行程终点或中转枢纽。`;
+            }
+            marker.bindPopup(popupContent);
+        });
+
+        // 3. 在中点添加路段距离标签 (轻量)
+        routeSegments.forEach(seg => {
+            const fromCoord = coordMap[seg.from];
+            const toCoord = coordMap[seg.to];
+            if (fromCoord && toCoord) {
+                const midLat = (fromCoord[0] + toCoord[0]) / 2;
+                const midLng = (fromCoord[1] + toCoord[1]) / 2;
+                const labelHtml = `<div style="background:rgba(30,30,30,0.75); padding:2px 6px; border-radius:16px; font-size:10px; font-weight:bold; color:#fff; white-space:nowrap;">${seg.dist} / ${seg.time}</div>`;
+                const labelIcon = L.divIcon({ html: labelHtml, iconSize: [50, 18], className: 'distance-label' });
+                const midMarker = L.marker([midLat, midLng], { icon: labelIcon }).addTo(currentMap);
+                midMarker.bindTooltip(`${seg.from} → ${seg.to}`, { sticky: true, direction: 'top' });
+            }
+        });
+
+        // 调整视野
+        const allCoords = Array.from(allNodes).map(n => coordMap[n]).filter(c => c);
+        if (allCoords.length) {
+            const bounds = L.latLngBounds(allCoords);
+            currentMap.fitBounds(bounds, { padding: [40, 40] });
+        }
+    }
+
+    // 模态框控制
+    const modal = document.getElementById('mapModal');
+    const openBtn = document.getElementById('openMapBtn');
+    const closeBtn = document.getElementById('closeMapBtn');
+    openBtn.addEventListener('click', () => {
+        modal.classList.add('active');
+        if (!mapInitialized) {
+            setTimeout(() => {
+                initMap();
+                mapInitialized = true;
+                if (currentMap) currentMap.invalidateSize();
+            }, 100);
+        } else {
+            setTimeout(() => { if (currentMap) currentMap.invalidateSize(); }, 50);
+        }
+    });
+    closeBtn.addEventListener('click', () => modal.classList.remove('active'));
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('active'); });
+</script>
+</body>
+</html>
+```
